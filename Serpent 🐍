@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jeu du Serpent</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+            font-family: sans-serif;
+            -webkit-tap-highlight-color: transparent; /* Empêche le flash bleu sur les boutons au toucher */
+        }
+
+        canvas {
+            border: 2px solid #333;
+            background-color: #fff;
+        }
+
+        #controls-container {
+            display: none; /* Caché par défaut sur les grands écrans */
+            width: 150px;
+            height: 150px;
+            margin-top: 20px;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            grid-template-areas:
+                ". up ."
+                "left . right"
+                ". down .";
+            gap: 5px;
+        }
+
+        .control-btn {
+            background-color: #bbb;
+            border: 2px solid #888;
+            border-radius: 15px;
+            font-size: 28px;
+            color: #444;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .control-btn:active {
+            background-color: #999;
+        }
+
+        #up { grid-area: up; }
+        #left { grid-area: left; }
+        #right { grid-area: right; }
+        #down { grid-area: down; }
+
+        @media (max-width: 600px) {
+            h1 {
+                font-size: 1.5em;
+            }
+            #controls-container {
+                display: grid;
+            }
+        }
+
+        @media (min-width: 601px) {
+            #controls-container {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Jeu du Serpent</h1>
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+    <div id="controls-container">
+        <button id="up" class="control-btn">▲</button>
+        <button id="left" class="control-btn">◀</button>
+        <button id="right" class="control-btn">▶</button>
+        <button id="down" class="control-btn">▼</button>
+    </div>
+    <script>
+        // --- Configuration initiale ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const gridSize = 20;
+        const tileCount = canvas.width / gridSize;
+
+        // --- État du jeu ---
+        let snake = [{ x: 10, y: 10 }];
+        let dx = 0;
+        let dy = 0;
+        let apple = { x: 15, y: 15 };
+        let score = 0;
+        let changingDirection = false;
+        let gameEnded = false;
+
+        // --- Boucle de jeu principale ---
+        main();
+        generateApple();
+
+        document.addEventListener('keydown', changeDirection);
+
+        function main() {
+            if (gameEnded) {
+                ctx.fillStyle = 'black';
+                ctx.font = '50px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('Game Over', canvas.width / 2, canvas.height / 2);
+                return;
+            }
+
+            changingDirection = false;
+            setTimeout(function onTick() {
+                clearCanvas();
+                drawApple();
+                moveSnake();
+                drawSnake();
+                drawScore();
+                main();
+            }, 100);
+        }
+
+        // --- Fonctions de logique de jeu ---
+        function clearCanvas() {
+            ctx.fillStyle = '#a8d5e5';
+            ctx.strokeStyle = 'black';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function drawSnake() {
+            ctx.fillStyle = 'lightgreen';
+            ctx.strokeStyle = 'darkgreen';
+            snake.forEach(part => {
+                ctx.fillRect(part.x * gridSize, part.y * gridSize, gridSize, gridSize);
+                ctx.strokeRect(part.x * gridSize, part.y * gridSize, gridSize, gridSize);
+            });
+        }
+
+        function drawApple() {
+            ctx.fillStyle = 'red';
+            ctx.strokeStyle = 'darkred';
+            ctx.fillRect(apple.x * gridSize, apple.y * gridSize, gridSize, gridSize);
+            ctx.strokeRect(apple.x * gridSize, apple.y * gridSize, gridSize, gridSize);
+        }
+
+        function drawScore() {
+            ctx.fillStyle = 'black';
+            ctx.font = '20px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('Score: ' + score, 10, 25);
+        }
+
+        function moveSnake() {
+            const head = { x: snake[0].x + dx, y: snake[0].y + dy };
+            snake.unshift(head);
+
+            const hasEatenApple = snake[0].x === apple.x && snake[0].y === apple.y;
+            if (hasEatenApple) {
+                score += 10;
+                generateApple();
+            } else {
+                snake.pop();
+            }
+
+            if (checkCollision()) {
+                gameEnded = true;
+            }
+        }
+
+        function generateApple() {
+            apple.x = Math.floor(Math.random() * tileCount);
+            apple.y = Math.floor(Math.random() * tileCount);
+            snake.forEach(part => {
+                if (part.x === apple.x && part.y === apple.y) {
+                    generateApple();
+                }
+            });
+        }
+
+        function checkCollision() {
+            const hitLeftWall = snake[0].x < 0;
+            const hitRightWall = snake[0].x >= tileCount;
+            const hitTopWall = snake[0].y < 0;
+            const hitBottomWall = snake[0].y >= tileCount;
+
+            if (hitLeftWall || hitRightWall || hitTopWall || hitBottomWall) {
+                return true;
+            }
+
+            for (let i = 4; i < snake.length; i++) {
+                if (snake[i].x === snake[0].x && snake[i].y === snake[0].y) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function changeDirection(event) {
+            if (changingDirection) return;
+            changingDirection = true;
+            const goingUp = dy === -1;
+            const goingDown = dy === 1;
+            const goingRight = dx === 1;
+            const goingLeft = dx === -1;
+
+            switch (event.key) {
+                case 'ArrowLeft': if (!goingRight) { dx = -1; dy = 0; } break;
+                case 'ArrowUp': if (!goingDown) { dx = 0; dy = -1; } break;
+                case 'ArrowRight': if (!goingLeft) { dx = 1; dy = 0; } break;
+                case 'ArrowDown': if (!goingUp) { dx = 0; dy = 1; } break;
+            }
+        }
+
+        // --- Contrôles pour mobile ---
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('up').addEventListener('click', () => {
+                const goingDown = dy === 1;
+                if (!changingDirection && !goingDown) { dx = 0; dy = -1; changingDirection = true; }
+            });
+            document.getElementById('down').addEventListener('click', () => {
+                const goingUp = dy === -1;
+                if (!changingDirection && !goingUp) { dx = 0; dy = 1; changingDirection = true; }
+            });
+            document.getElementById('left').addEventListener('click', () => {
+                const goingRight = dx === 1;
+                if (!changingDirection && !goingRight) { dx = -1; dy = 0; changingDirection = true; }
+            });
+            document.getElementById('right').addEventListener('click', () => {
+                const goingLeft = dx === -1;
+                if (!changingDirection && !goingLeft) { dx = 1; dy = 0; changingDirection = true; }
+            });
+        });
+    </script>
+</body>
+</html>
